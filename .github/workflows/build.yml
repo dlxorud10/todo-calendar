@@ -1,0 +1,32 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          test -f project.zip || { echo "project.zip 파일이 없어요. 먼저 올려 주세요"; exit 1; }
+          mkdir -p src && unzip -oq project.zip -d src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build
+        working-directory: src
+        run: gradle assembleDebug --stacktrace
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp src/app/build/outputs/apk/debug/app-debug.apk todo-calendar.apk
+          gh release create "v${{ github.run_number }}" todo-calendar.apk --title "할 일 캘린더 v${{ github.run_number }}" --notes "APK를 받아 설치하세요"
