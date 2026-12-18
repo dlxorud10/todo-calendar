@@ -1,4 +1,3 @@
-
 name: Build APK
 on:
   workflow_dispatch:
@@ -35,9 +34,15 @@ jobs:
       - name: Build
         working-directory: ${{ env.PROJ }}
         run: gradle assembleDebug --stacktrace
+      - name: Collect APK
+        run: cp "$PROJ/app/build/outputs/apk/debug/app-debug.apk" todo-calendar.apk
+      - name: Save APK file
+        uses: actions/upload-artifact@v4
+        with:
+          name: todo-calendar-apk
+          path: todo-calendar.apk
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cp "$PROJ/app/build/outputs/apk/debug/app-debug.apk" todo-calendar.apk
-          gh release create "v${{ github.run_number }}" todo-calendar.apk --title "할 일 캘린더 v${{ github.run_number }}" --notes "APK를 받아 설치하세요
+          TAG: v${{ github.run_number }}
+        run: gh release create "$TAG" todo-calendar.apk --title "$TAG" --notes "APK"
