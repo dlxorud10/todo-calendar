@@ -1,3 +1,4 @@
+
 name: Build APK
 on:
   workflow_dispatch:
@@ -10,10 +11,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip project
+      - name: Prepare project
         run: |
-          test -f project.zip || { echo "project.zip 파일이 없어요. 먼저 올려 주세요"; exit 1; }
-          mkdir -p src && unzip -oq project.zip -d src
+          echo "저장소에 있는 파일:"; ls -la
+          if [ -f settings.gradle ]; then
+            echo "PROJ=." >> "$GITHUB_ENV"
+          else
+            Z=$(ls -t ./*.zip 2>/dev/null | head -n 1)
+            test -n "$Z" || { echo "zip 파일이 없어요. project.zip을 먼저 올려 주세요"; exit 1; }
+            echo "사용할 파일: $Z"
+            mkdir -p src && unzip -oq "$Z" -d src
+            F=$(find src -name settings.gradle | head -n 1)
+            test -n "$F" || { echo "zip 안에 settings.gradle이 없어요"; exit 1; }
+            echo "PROJ=$(dirname "$F")" >> "$GITHUB_ENV"
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -22,11 +33,11 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build
-        working-directory: src
+        working-directory: ${{ env.PROJ }}
         run: gradle assembleDebug --stacktrace
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp src/app/build/outputs/apk/debug/app-debug.apk todo-calendar.apk
-          gh release create "v${{ github.run_number }}" todo-calendar.apk --title "할 일 캘린더 v${{ github.run_number }}" --notes "APK를 받아 설치하세요"
+          cp "$PROJ/app/build/outputs/apk/debug/app-debug.apk" todo-calendar.apk
+          gh release create "v${{ github.run_number }}" todo-calendar.apk --title "할 일 캘린더 v${{ github.run_number }}" --notes "APK를 받아 설치하세요
